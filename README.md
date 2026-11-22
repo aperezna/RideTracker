@@ -382,6 +382,19 @@ Verify the following manually:
 
 The v1.0.0 runtime baseline was measured at 38.61 MiB RAM, 151 ms maximum observed dashboard latency, and UID 1001 for the SQLite database/WAL files.
 
+### Production deployment
+
+The repository includes `scripts/deploy-oracle.sh` for fast-forward-only deployment to an existing Linux host. The host must already contain a clean checkout and Docker Compose installation.
+
+```bash
+export APP_SESSION_SECRET="generate-a-long-random-secret"
+export RIDE_TRACKER_DIR="$HOME/ridetracker"
+export RIDE_TRACKER_URL="http://localhost:3000"
+bash scripts/deploy-oracle.sh
+```
+
+The script pulls the current branch, builds the Compose services, starts them, and waits for the application URL to respond. It refuses to overwrite uncommitted server changes and prints service logs if the health check fails. Keep `APP_SESSION_SECRET` out of Git and provide it through the server environment or a secrets manager.
+
 ## Security notes
 
 - `APP_SESSION_SECRET` is required and must be a long random value; it is separate from user login passwords.
