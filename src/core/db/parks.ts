@@ -138,3 +138,14 @@ export function getRideWaitTimeHistory(parkId: string, rideId: string, userId: s
     .all()
     .reverse();
 }
+
+export function getLatestParkWaitObservation(parkId: string, userId: string): { source: string; observedAt: Date } | null {
+  return db.select({ source: waitTimeObservations.source, observedAt: waitTimeObservations.observedAt })
+    .from(waitTimeObservations)
+    .innerJoin(rides, eq(rides.id, waitTimeObservations.rideId))
+    .innerJoin(parks, eq(parks.id, rides.parkId))
+    .where(and(eq(rides.parkId, parkId), eq(parks.userId, userId)))
+    .orderBy(desc(waitTimeObservations.observedAt))
+    .limit(1)
+    .get() ?? null;
+}

@@ -5,6 +5,8 @@ import { requireCurrentUserId } from "@/core/auth/current-user";
 import { getRideEnrichment, translateEnrichmentText } from "@/core/services/wikimedia.service";
 import { RideDetailCard } from "@/components/features/rides/RideDetailCard";
 import { WaitTimeHistory } from "@/components/features/rides/WaitTimeHistory";
+import { WaitTimeAlertControl } from "@/components/features/rides/WaitTimeAlertControl";
+import { getWaitTimeAlert } from "@/core/db/repositories";
 
 export const dynamic = "force-dynamic";
 
@@ -33,5 +35,6 @@ export default async function RideDetailPage({ params }: { params: Promise<{ id:
     category: null,
   } : null;
   const waitTimeHistory = getRideWaitTimeHistory(id, rideId, userId);
-  return <><RideDetailCard ride={ride} enrichment={enrichment} /><WaitTimeHistory observations={waitTimeHistory} /></>;
+  const waitTimeAlert = getWaitTimeAlert(rideId, userId);
+  return <><RideDetailCard ride={ride} enrichment={enrichment} /><WaitTimeAlertControl rideId={rideId} alert={waitTimeAlert} /><WaitTimeHistory observations={waitTimeHistory} /></>;
 }

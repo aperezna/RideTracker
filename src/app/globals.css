@@ -11,3 +11,8 @@ body {
 }
 
 .leaflet-container { background: #0a0e18; font-family: inherit; }
+
+textarea[name="experience"],
+textarea[name="storytelling"] {
+  min-height: 10rem;
+}

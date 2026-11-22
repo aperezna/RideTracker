@@ -64,6 +64,17 @@ function ensureSchema(client: Database.Database): void {
       is_open INTEGER,
       observed_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS wait_time_alerts (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id),
+      ride_id TEXT NOT NULL REFERENCES rides(id),
+      threshold_minutes INTEGER NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      last_triggered_at INTEGER,
+      last_triggered_wait_minutes INTEGER,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS ride_field_sources (
       id TEXT PRIMARY KEY, ride_id TEXT NOT NULL REFERENCES rides(id), field TEXT NOT NULL,
       source TEXT NOT NULL, source_url TEXT, observed_at INTEGER NOT NULL
@@ -110,6 +121,7 @@ function ensureSchema(client: Database.Database): void {
   addColumnIfMissing("rides", "experience_manual", "INTEGER NOT NULL DEFAULT 0");
   addColumnIfMissing("rides", "storytelling_manual", "INTEGER NOT NULL DEFAULT 0");
   addColumnIfMissing("rides", "photo_manual", "INTEGER NOT NULL DEFAULT 0");
+  addColumnIfMissing("rides", "favorite", "INTEGER NOT NULL DEFAULT 0");
   addColumnIfMissing("parks", "user_id", "TEXT REFERENCES users(id)");
   addColumnIfMissing("visit_days", "duration_minutes", "INTEGER");
   addColumnIfMissing("visit_days", "weather", "TEXT");

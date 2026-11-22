@@ -30,7 +30,7 @@ async function main(): Promise<void> {
       console.error(JSON.stringify({ event: "enrichment_worker_heartbeat_failed", error: error instanceof Error ? error.message : "unknown error" }));
     });
     if (Date.now() < nextWaitTimePollAt) return;
-    nextWaitTimePollAt = Date.now() + 10 * 60_000;
+    nextWaitTimePollAt = Date.now() + 15 * 60_000;
     void pollWaitTimeObservations(getWaitTimePollingTargets())
       .then((result) => console.info(JSON.stringify({ event: "wait_time_poll_completed", ...result })))
       .catch((error: unknown) => console.warn(JSON.stringify({ event: "wait_time_poll_failed", error: error instanceof Error ? error.message : "unknown error" })));

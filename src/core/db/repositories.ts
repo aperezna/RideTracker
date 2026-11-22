@@ -1,7 +1,7 @@
-import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 
 import { db } from "./index";
-import { categoryEnrichmentJobs, enrichmentSourceFailures, parks, parkOfficialLinks, rideAliases, rideFieldSources, rideLogs, rides, users, visitDays, waitTimeObservations } from "./schema";
+import { categoryEnrichmentJobs, enrichmentSourceFailures, parks, parkOfficialLinks, rideAliases, rideFieldSources, rideLogs, rides, users, visitDays, waitTimeAlerts, waitTimeObservations } from "./schema";
 import { transitionParkStatusOnFirstVisit } from "../domain/coaster-stats";
 import type { BackupInput } from "../validators/backup.schema";
 
@@ -72,6 +72,7 @@ export function deleteParkRecord(parkId: string, userId: string, database: typeo
     if (visitDayIds.length > 0) transaction.delete(rideLogs).where(inArray(rideLogs.visitDayId, visitDayIds)).run();
     if (rideIds.length > 0) {
       transaction.delete(waitTimeObservations).where(inArray(waitTimeObservations.rideId, rideIds)).run();
+      transaction.delete(waitTimeAlerts).where(inArray(waitTimeAlerts.rideId, rideIds)).run();
       transaction.delete(rideFieldSources).where(inArray(rideFieldSources.rideId, rideIds)).run();
       transaction.delete(rideAliases).where(inArray(rideAliases.rideId, rideIds)).run();
       transaction.delete(enrichmentSourceFailures).where(inArray(enrichmentSourceFailures.scopeKey, rideIds)).run();
@@ -364,6 +365,94 @@ export function recordWaitTimeSnapshots(snapshots: WaitTimeSnapshot[], userId: s
   });
 }
 
+export type WaitTimeAlert = {
+  id: string;
+  rideId: string;
+  rideName: string;
+  parkName: string;
+  thresholdMinutes: number;
+  enabled: boolean;
+  lastTriggeredAt: Date | null;
+  lastTriggeredWaitMinutes: number | null;
+};
+
+type WaitTimeAlertRow = Omit<WaitTimeAlert, "enabled"> & { enabled: boolean };
+
+function mapWaitTimeAlert(row: WaitTimeAlertRow): WaitTimeAlert {
+  return { ...row, enabled: Boolean(row.enabled) };
+}
+
+export function getWaitTimeAlert(rideId: string, userId: string): WaitTimeAlert | null {
+  const row = db.select({
+    id: waitTimeAlerts.id,
+    rideId: waitTimeAlerts.rideId,
+    rideName: rides.name,
+    parkName: parks.name,
+    thresholdMinutes: waitTimeAlerts.thresholdMinutes,
+    enabled: waitTimeAlerts.enabled,
+    lastTriggeredAt: waitTimeAlerts.lastTriggeredAt,
+    lastTriggeredWaitMinutes: waitTimeAlerts.lastTriggeredWaitMinutes,
+  }).from(waitTimeAlerts)
+    .innerJoin(rides, eq(rides.id, waitTimeAlerts.rideId))
+    .innerJoin(parks, eq(parks.id, rides.parkId))
+    .where(and(eq(waitTimeAlerts.rideId, rideId), eq(waitTimeAlerts.userId, userId)))
+    .get();
+  return row ? mapWaitTimeAlert(row) : null;
+}
+
+export function saveWaitTimeAlert(rideId: string, userId: string, thresholdMinutes: number | null): string | undefined {
+  const ownedRide = db.select({ id: rides.id }).from(rides).innerJoin(parks, eq(parks.id, rides.parkId)).where(and(eq(rides.id, rideId), eq(parks.userId, userId))).get();
+  if (!ownedRide) return undefined;
+  const existing = db.select({ id: waitTimeAlerts.id }).from(waitTimeAlerts).where(and(eq(waitTimeAlerts.rideId, rideId), eq(waitTimeAlerts.userId, userId))).get();
+  const now = new Date();
+  if (thresholdMinutes === null) {
+    if (existing) db.update(waitTimeAlerts).set({ enabled: false, updatedAt: now }).where(eq(waitTimeAlerts.id, existing.id)).run();
+    return existing?.id;
+  }
+  if (existing) {
+    db.update(waitTimeAlerts).set({ thresholdMinutes, enabled: true, lastTriggeredAt: null, lastTriggeredWaitMinutes: null, updatedAt: now }).where(eq(waitTimeAlerts.id, existing.id)).run();
+    return existing.id;
+  }
+  const id = crypto.randomUUID();
+  db.insert(waitTimeAlerts).values({ id, userId, rideId, thresholdMinutes, enabled: true, createdAt: now, updatedAt: now }).run();
+  return id;
+}
+
+export function evaluateWaitTimeAlerts(snapshots: WaitTimeSnapshot[], userId: string, observedAt = new Date()): void {
+  db.transaction((transaction) => {
+    for (const snapshot of snapshots) {
+      if (snapshot.waitMinutes === null || snapshot.waitMinutes === undefined) continue;
+      const alert = transaction.select().from(waitTimeAlerts).where(and(eq(waitTimeAlerts.rideId, snapshot.rideId), eq(waitTimeAlerts.userId, userId), eq(waitTimeAlerts.enabled, true))).get();
+      if (!alert) continue;
+      if (snapshot.waitMinutes > alert.thresholdMinutes) {
+        if (alert.lastTriggeredWaitMinutes !== null) transaction.update(waitTimeAlerts).set({ lastTriggeredWaitMinutes: null, updatedAt: observedAt }).where(eq(waitTimeAlerts.id, alert.id)).run();
+        continue;
+      }
+      if (alert.lastTriggeredWaitMinutes !== null) continue;
+      transaction.update(waitTimeAlerts).set({ lastTriggeredAt: observedAt, lastTriggeredWaitMinutes: snapshot.waitMinutes, updatedAt: observedAt }).where(eq(waitTimeAlerts.id, alert.id)).run();
+    }
+  });
+}
+
+export function getTriggeredWaitTimeAlerts(userId: string): WaitTimeAlert[] {
+  return db.select({
+    id: waitTimeAlerts.id,
+    rideId: waitTimeAlerts.rideId,
+    rideName: rides.name,
+    parkName: parks.name,
+    thresholdMinutes: waitTimeAlerts.thresholdMinutes,
+    enabled: waitTimeAlerts.enabled,
+    lastTriggeredAt: waitTimeAlerts.lastTriggeredAt,
+    lastTriggeredWaitMinutes: waitTimeAlerts.lastTriggeredWaitMinutes,
+  }).from(waitTimeAlerts)
+    .innerJoin(rides, eq(rides.id, waitTimeAlerts.rideId))
+    .innerJoin(parks, eq(parks.id, rides.parkId))
+    .where(and(eq(waitTimeAlerts.userId, userId), eq(waitTimeAlerts.enabled, true), sql`${waitTimeAlerts.lastTriggeredAt} IS NOT NULL`))
+    .orderBy(desc(waitTimeAlerts.lastTriggeredAt))
+    .all()
+    .map(mapWaitTimeAlert);
+}
+
 export function updateRideRatingRecord(rideId: string, userId: string, rating: number, preferredRow: string | null | undefined, reviewNotes: string | null | undefined): string | undefined {
   const ride = db.select({ parkId: rides.parkId }).from(rides).innerJoin(parks, eq(parks.id, rides.parkId)).where(and(eq(rides.id, rideId), eq(parks.userId, userId))).get();
   if (!ride) return undefined;
@@ -374,6 +463,13 @@ export function updateRideRatingRecord(rideId: string, userId: string, rating: n
 export function updateRideManufacturerRecord(rideId: string, userId: string, manufacturer: string): void {
   const ride = db.select({ id: rides.id }).from(rides).innerJoin(parks, eq(parks.id, rides.parkId)).where(and(eq(rides.id, rideId), eq(parks.userId, userId))).get();
   if (ride) db.update(rides).set({ manufacturer }).where(eq(rides.id, rideId)).run();
+}
+
+export function updateRideFavoriteRecord(rideId: string, userId: string, favorite: boolean): string | undefined {
+  const ride = db.select({ parkId: rides.parkId }).from(rides).innerJoin(parks, eq(parks.id, rides.parkId)).where(and(eq(rides.id, rideId), eq(parks.userId, userId))).get();
+  if (!ride) return undefined;
+  db.update(rides).set({ favorite }).where(eq(rides.id, rideId)).run();
+  return ride.parkId;
 }
 
 export function exportBackup(userId: string): BackupInput {
@@ -396,6 +492,7 @@ export function importBackup(backup: BackupInput, userId: string, toDate: (value
     if (ownedRideIds.length > 0) {
       transaction.delete(rideLogs).where(inArray(rideLogs.rideId, ownedRideIds)).run();
       transaction.delete(waitTimeObservations).where(inArray(waitTimeObservations.rideId, ownedRideIds)).run();
+      transaction.delete(waitTimeAlerts).where(inArray(waitTimeAlerts.rideId, ownedRideIds)).run();
     }
     if (ownedVisitIds.length > 0) transaction.delete(rideLogs).where(inArray(rideLogs.visitDayId, ownedVisitIds)).run();
     if (ownedParkIds.length > 0) {
@@ -411,7 +508,7 @@ export function importBackup(backup: BackupInput, userId: string, toDate: (value
       transaction.delete(parks).where(inArray(parks.id, ownedParkIds)).run();
     }
     transaction.insert(parks).values(backup.parks.map((park) => ({ ...park, userId, createdAt: toDate(park.createdAt) }))).run();
-    transaction.insert(rides).values(backup.rides).run();
+    transaction.insert(rides).values(backup.rides.map((ride) => ({ ...ride, favorite: ride.favorite ?? false }))).run();
     transaction.insert(visitDays).values(backup.visitDays.map((day) => ({ ...day, durationMinutes: day.durationMinutes ?? null, weather: day.weather ?? null, company: day.company ?? null, overallRating: day.overallRating ?? null, createdAt: toDate(day.createdAt) }))).run();
     transaction.insert(rideLogs).values(backup.rideLogs).run();
     if (backup.waitTimeObservations) transaction.insert(waitTimeObservations).values(backup.waitTimeObservations.map((observation) => ({ ...observation, observedAt: toDate(observation.observedAt) }))).run();

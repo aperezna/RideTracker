@@ -35,7 +35,9 @@ The Compose stack runs two services:
 - `ridetracker` — Next.js web application on port `3000`.
 - `enrichment-worker` — independent SQLite-backed worker for attraction metadata, photos, descriptions, and storytelling.
 
-The background worker also polls public live-wait providers every 10 minutes for parks that have catalogued rides. Requests are deduplicated by public park identity, then observations are recorded against each owned park so wait-time history does not depend on a user opening the park page.
+The background worker also polls public live-wait providers every 15 minutes for parks that have catalogued rides. Requests are deduplicated by public park identity, then observations are recorded against each owned park so wait-time history does not depend on a user opening the park page. Queue-Times responses use a 10-minute provider cache window, so the polling interval avoids repeatedly requesting the same cached data.
+
+On a park page, live data can also be refreshed manually or automatically every 5 or 15 minutes. Automatic refresh is disabled by default and is stored only in the current browser.
 
 Both services run inside the container as the non-root user `nextjs` (UID 1001). SQLite data is persisted in the repository's `data/` directory.
 
@@ -273,6 +275,8 @@ The enrichment queue stores durable `PENDING`, `PROCESSING`, `RETRY`, `DONE`, an
 - `category_enrichment_jobs`
 
 Back up the `data/` directory before upgrades or maintenance. To intentionally reset all local data, stop the stack and remove `data/coastervault.db`, `data/coastervault.db-wal`, and `data/coastervault.db-shm`. This is destructive and cannot be undone without a backup.
+
+Authenticated users can download a private JSON backup from the Import page. Restoring a backup requires selecting a file and confirming the replacement; the restore runs in one SQLite transaction and replaces the authenticated user's parks, visits, ride logs, and wait history.
 
 ## Architecture
 

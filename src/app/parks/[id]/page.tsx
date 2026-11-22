@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ParkHeroHeader } from "@/components/features/parks/ParkHeroHeader";
 import { RideInventoryTable } from "@/components/features/parks/RideInventoryTable";
 import { VisitHistoryTimeline } from "@/components/features/parks/VisitHistoryTimeline";
-import { getParkDetailData } from "@/core/db/parks";
+import { getLatestParkWaitObservation, getParkDetailData } from "@/core/db/parks";
 import { requireCurrentUserId } from "@/core/auth/current-user";
 import { getRequestLocale } from "@/core/i18n/server";
 import { translate } from "@/core/i18n/translations";
@@ -37,6 +37,7 @@ export default async function ParkDetailPage({ params }: { params: Promise<{ id:
       return status ? [{ rideId: ride.id, source, waitMinutes: status.waitTime, isOpen: status.isOpen }] : [];
     }), userId);
   }
+  const latestObservation = getLatestParkWaitObservation(park.id, userId);
   const enrichmentSource = queueTimesStatus && "source" in queueTimesStatus && typeof queueTimesStatus.source === "string" ? queueTimesStatus.source : queueTimesStatus ? getPublicEnrichmentSource("queue-times")?.name ?? "Queue-Times" : null;
-  return <main className="min-h-screen bg-[#0f131d] px-4 py-6 text-slate-100 sm:px-8 lg:px-12"><div className="mx-auto max-w-7xl"><Link href="/parks" className="text-sm text-slate-400 hover:text-amber-200">{translate(locale, "parks.back")}</Link><div className="mt-5"><ParkHeroHeader park={park} /></div><div className="mt-6"><ParkEnrichmentStatus source={enrichmentSource} parkClosed={queueTimesStatus?.parkClosed ?? null} rideCount={queueTimesStatus ? Object.keys(queueTimesStatus.rides).length : 0} observedAt={queueTimesStatus ? new Date().toISOString() : null} /></div><div className="mt-6 grid gap-6 xl:grid-cols-[1.4fr_0.8fr]"><RideInventoryTable parkId={park.id} rides={park.rides} queueTimesStatus={queueTimesStatus} /><VisitHistoryTimeline visits={park.visits} /></div></div></main>;
+  return <main className="min-h-screen bg-[#0f131d] px-4 py-6 text-slate-100 sm:px-8 lg:px-12"><div className="mx-auto max-w-7xl"><Link href="/parks" className="text-sm text-slate-400 hover:text-amber-200">{translate(locale, "parks.back")}</Link><div className="mt-5"><ParkHeroHeader park={park} /></div><div className="mt-6"><ParkEnrichmentStatus source={enrichmentSource ?? latestObservation?.source ?? null} parkClosed={queueTimesStatus?.parkClosed ?? null} rideCount={queueTimesStatus ? Object.keys(queueTimesStatus.rides).length : 0} observedAt={latestObservation?.observedAt.toISOString() ?? null} /></div><div className="mt-6 grid gap-6 xl:grid-cols-[1.4fr_0.8fr]"><RideInventoryTable parkId={park.id} rides={park.rides} queueTimesStatus={queueTimesStatus} /><VisitHistoryTimeline visits={park.visits} /></div></div></main>;
 }

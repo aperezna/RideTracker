@@ -1,5 +1,5 @@
 import type { WaitTimePollingTarget, WaitTimeSnapshot } from "@/core/db/repositories";
-import { clearEnrichmentFailure, isEnrichmentCoolingDown, recordEnrichmentFailure, recordWaitTimeSnapshots } from "@/core/db/repositories";
+import { clearEnrichmentFailure, evaluateWaitTimeAlerts, isEnrichmentCoolingDown, recordEnrichmentFailure, recordWaitTimeSnapshots } from "@/core/db/repositories";
 import { getQueueTimesStatus, type QueueTimesStatus } from "./queue-times.service";
 import { getThemeParksStatus, type ThemeParksStatus } from "./themeparks.service";
 
@@ -11,12 +11,13 @@ export type WaitTimePollingDependencies = {
   getThemeParksStatus: ThemeStatusFetcher;
   getQueueTimesStatus: QueueStatusFetcher;
   recordWaitTimeSnapshots: typeof recordWaitTimeSnapshots;
+  evaluateWaitTimeAlerts?: typeof evaluateWaitTimeAlerts;
   isEnrichmentCoolingDown?: typeof isEnrichmentCoolingDown;
   recordEnrichmentFailure?: typeof recordEnrichmentFailure;
   clearEnrichmentFailure?: typeof clearEnrichmentFailure;
 };
 
-const defaultDependencies: WaitTimePollingDependencies = { getThemeParksStatus, getQueueTimesStatus, recordWaitTimeSnapshots, isEnrichmentCoolingDown, recordEnrichmentFailure, clearEnrichmentFailure };
+const defaultDependencies: WaitTimePollingDependencies = { getThemeParksStatus, getQueueTimesStatus, recordWaitTimeSnapshots, evaluateWaitTimeAlerts, isEnrichmentCoolingDown, recordEnrichmentFailure, clearEnrichmentFailure };
 
 function normalizeRideName(value: string): string {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -59,6 +60,7 @@ export async function pollWaitTimeObservations(targets: WaitTimePollingTarget[],
     const snapshots = snapshotsForTarget(target, status);
     if (snapshots.length === 0) continue;
     dependencies.recordWaitTimeSnapshots(snapshots, target.userId);
+    dependencies.evaluateWaitTimeAlerts?.(snapshots, target.userId);
     observations += snapshots.length;
   }
   return { targets: targets.length, observations };

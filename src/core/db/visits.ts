@@ -38,6 +38,7 @@ export function getVisitDayData(visitDayId: string, userId: string): VisitDayDat
       lapCount: lapsByRide.get(ride.id) ?? 0,
       checkInCount: checkInsByRide.get(ride.id) ?? 0,
       reviewNotes: ride.reviewNotes,
+      favorite: ride.favorite,
     })),
   };
 }

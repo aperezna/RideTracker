@@ -41,6 +41,8 @@ export type AnalyticsView = {
   rideRankings: Array<{ rideId: string; rideName: string; parkName: string; experiences: number; laps: number; rating: number | null; preferredRow: string | null }>;
   waitByRide: Array<{ rideId: string; rideName: string; parkName: string; averageWait: number | null; shortestWait: number | null; longestWait: number | null; observations: number }>;
   bestDays: Array<{ visitId: string; parkName: string; visitDate: string; rating: number | null; experiences: number; laps: number }>;
+  bestWaitHours: Array<{ hour: number; averageWait: number; observations: number }>;
+  visitComparisons: Array<{ visitId: string; parkName: string; visitDate: string; rating: number | null; experiences: number; laps: number }>;
 };
 
 function average(values: number[]): number | null {
@@ -56,8 +58,13 @@ export function buildAnalytics(visits: AnalyticsVisit[], rides: AnalyticsRide[],
     logsByRide.set(log.rideId, [...(logsByRide.get(log.rideId) ?? []), log]);
   }
   const waitByRideId = new Map<string, number[]>();
+  const waitByHour = new Map<number, number[]>();
   for (const observation of observations) {
-    if (observation.waitMinutes !== null) waitByRideId.set(observation.rideId, [...(waitByRideId.get(observation.rideId) ?? []), observation.waitMinutes]);
+    if (observation.waitMinutes !== null) {
+      waitByRideId.set(observation.rideId, [...(waitByRideId.get(observation.rideId) ?? []), observation.waitMinutes]);
+      const hour = observation.observedAt.getHours();
+      waitByHour.set(hour, [...(waitByHour.get(hour) ?? []), observation.waitMinutes]);
+    }
   }
   const parkAccumulator = new Map<string, { parkName: string; visits: number; experiences: number; laps: number; ratings: number[] }>();
   for (const visit of visits) {
@@ -82,6 +89,8 @@ export function buildAnalytics(visits: AnalyticsVisit[], rides: AnalyticsRide[],
     const ridden = (logsByVisit.get(visit.id) ?? []).filter((log) => log.status === "RIDDEN");
     return { visitId: visit.id, parkName: visit.parkName, visitDate: visit.visitDate, rating: visit.overallRating, experiences: ridden.length, laps: ridden.reduce((sum, log) => sum + log.lapCount, 0) };
   }).sort((left, right) => (right.rating ?? 0) - (left.rating ?? 0) || right.laps - left.laps);
+  const visitComparisons = [...bestDays].sort((left, right) => right.experiences - left.experiences || right.laps - left.laps || left.visitDate.localeCompare(right.visitDate));
+  const bestWaitHours = [...waitByHour.entries()].map(([hour, waits]) => ({ hour, averageWait: average(waits) ?? 0, observations: waits.length })).sort((left, right) => left.averageWait - right.averageWait);
   const estimatedWaitMinutes = logs.filter((log) => log.status === "RIDDEN").reduce((sum, log) => sum + (average(waitByRideId.get(log.rideId) ?? []) ?? 0), 0);
   return {
     totalVisits: visits.length,
@@ -93,5 +102,7 @@ export function buildAnalytics(visits: AnalyticsVisit[], rides: AnalyticsRide[],
     rideRankings,
     waitByRide,
     bestDays,
+    bestWaitHours,
+    visitComparisons,
   };
 }

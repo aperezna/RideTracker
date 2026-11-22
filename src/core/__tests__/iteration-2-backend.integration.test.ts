@@ -22,7 +22,7 @@ function createSchema(connection: ReturnType<typeof createDatabase>): void {
        rating REAL, preferred_row TEXT, review_notes TEXT,
        category_manual INTEGER NOT NULL DEFAULT 0, manufacturer_manual INTEGER NOT NULL DEFAULT 0,
        experience_manual INTEGER NOT NULL DEFAULT 0, storytelling_manual INTEGER NOT NULL DEFAULT 0,
-       photo_manual INTEGER NOT NULL DEFAULT 0
+       photo_manual INTEGER NOT NULL DEFAULT 0, favorite INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE visit_days (
       id TEXT PRIMARY KEY, park_id TEXT NOT NULL REFERENCES parks(id), visit_date TEXT NOT NULL,
@@ -33,6 +33,7 @@ function createSchema(connection: ReturnType<typeof createDatabase>): void {
       status TEXT NOT NULL, lap_count INTEGER NOT NULL DEFAULT 1, row_used TEXT, notes TEXT
     );
     CREATE TABLE wait_time_observations (id TEXT PRIMARY KEY, ride_id TEXT NOT NULL REFERENCES rides(id), source TEXT NOT NULL, wait_minutes INTEGER, is_open INTEGER, observed_at INTEGER NOT NULL);
+    CREATE TABLE wait_time_alerts (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), ride_id TEXT NOT NULL REFERENCES rides(id), threshold_minutes INTEGER NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, last_triggered_at INTEGER, last_triggered_wait_minutes INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
     CREATE TABLE ride_field_sources (id TEXT PRIMARY KEY, ride_id TEXT NOT NULL REFERENCES rides(id), field TEXT NOT NULL, source TEXT NOT NULL, source_url TEXT, observed_at INTEGER NOT NULL);
     CREATE TABLE ride_aliases (id TEXT PRIMARY KEY, ride_id TEXT NOT NULL REFERENCES rides(id), alias TEXT NOT NULL, source TEXT, verified INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE enrichment_source_failures (id TEXT PRIMARY KEY, source TEXT NOT NULL, scope_key TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, retry_after INTEGER NOT NULL, updated_at INTEGER NOT NULL);

@@ -67,6 +67,7 @@ export type VisitRideData = {
   lapCount: number;
   checkInCount: number;
   reviewNotes: string | null;
+  favorite: boolean;
 };
 
 export type VisitDayData = {

@@ -1,11 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createRideLogRecord, createRideRecord, updateRideManualFields, updateRideRatingRecord } from "@/core/db/repositories";
+import { createRideLogRecord, createRideRecord, saveWaitTimeAlert, updateRideFavoriteRecord, updateRideManualFields, updateRideRatingRecord } from "@/core/db/repositories";
 import { rideSchema } from "@/core/validators/ride.schema";
 import { rideLogSchema } from "@/core/validators/ride-log.schema";
 import { rideRatingSchema } from "@/core/validators/ride-rating.schema";
 import { rideEnrichmentUpdateSchema } from "@/core/validators/ride-enrichment.schema";
+import { waitTimeAlertSchema } from "@/core/validators/wait-time-alert.schema";
 import { requireCurrentUserId } from "@/core/auth/current-user";
 
 const requireSession = requireCurrentUserId;
@@ -46,4 +47,17 @@ export async function updateRideEnrichment(input: unknown): Promise<void> {
     revalidatePath(`/parks/${parkId}`);
     revalidatePath(`/parks/${parkId}/rides/${update.rideId}`);
   }
+}
+
+export async function updateWaitTimeAlert(input: unknown): Promise<void> {
+  const userId = await requireSession();
+  const alert = waitTimeAlertSchema.parse(input);
+  const parkId = saveWaitTimeAlert(alert.rideId, userId, alert.thresholdMinutes);
+  if (parkId) revalidatePath(`/parks/${parkId}`);
+}
+
+export async function toggleRideFavorite(rideId: string, favorite: boolean): Promise<void> {
+  const userId = await requireSession();
+  const parkId = updateRideFavoriteRecord(rideId, userId, favorite);
+  if (parkId) revalidatePath(`/parks/${parkId}`);
 }

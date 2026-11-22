@@ -24,7 +24,9 @@ function toDate(value: string | number | Date): Date {
 export async function POST(request: Request) {
   try {
     const userId = await requireBackupSession();
-    const backup = backupSchema.parse((await request.json()) as BackupInput);
+    const payload = (await request.json()) as { backup?: BackupInput; confirm?: boolean };
+    if (payload.confirm !== true) return NextResponse.json({ error: "Backup restoration requires explicit confirmation" }, { status: 400 });
+    const backup = backupSchema.parse(payload.backup);
     importBackup(backup, userId, toDate);
     return NextResponse.json({ imported: true });
   } catch (error) {

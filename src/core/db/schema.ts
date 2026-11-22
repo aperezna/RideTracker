@@ -45,6 +45,7 @@ export const rides = sqliteTable("rides", {
   rating: real("rating"),
   preferredRow: text("preferred_row"),
   reviewNotes: text("review_notes"),
+  favorite: integer("favorite", { mode: "boolean" }).notNull().default(false),
 });
 
 export const visitDays = sqliteTable("visit_days", {
@@ -76,6 +77,18 @@ export const waitTimeObservations = sqliteTable("wait_time_observations", {
   waitMinutes: integer("wait_minutes"),
   isOpen: integer("is_open", { mode: "boolean" }),
   observedAt: integer("observed_at", { mode: "timestamp_ms" }).notNull(),
+});
+
+export const waitTimeAlerts = sqliteTable("wait_time_alerts", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  rideId: text("ride_id").notNull().references(() => rides.id),
+  thresholdMinutes: integer("threshold_minutes").notNull(),
+  enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+  lastTriggeredAt: integer("last_triggered_at", { mode: "timestamp_ms" }),
+  lastTriggeredWaitMinutes: integer("last_triggered_wait_minutes"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 });
 
 export const rideFieldSources = sqliteTable("ride_field_sources", {
