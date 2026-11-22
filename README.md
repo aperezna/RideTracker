@@ -113,19 +113,22 @@ En la página de detalle de un parque puedes:
 - Consultar el inventario de atracciones.
 - Ver el estado de apertura y el tiempo de espera cuando las fuentes externas proporcionan datos.
 - Revisar el historial de visitas.
-- Iniciar una visita con una fecha concreta.
+- Iniciar una visita con una fecha concreta desde **Registrar experiencia** dentro de una atracción.
 - Abrir una atracción para guardar valoración, fila preferida y notas.
+- Configurar una alerta de tiempo de espera; el control se adapta a escritorio y móvil.
+- Consultar estadísticas de espera de los últimos 7 días y las 10 observaciones más recientes. El historial antiguo se conserva.
 
 Los datos externos pueden tardar en aparecer o no estar disponibles si el proveedor está caído, limita peticiones o no reconoce el parque.
 
 ### 5. Registrar una visita y hacer check-in
 
-1. Desde un parque, selecciona **Iniciar visita**.
-2. Elige la fecha; también puedes registrar una visita histórica.
-3. Completa los datos opcionales de la jornada: duración, clima, compañía, valoración general y notas.
-4. En cada atracción, ajusta el número de vueltas y pulsa **Check-in**.
-5. Puedes añadir más atracciones a la visita desde su página.
-6. Revisa o edita los datos de la jornada desde el encabezado de la visita.
+1. Abre un parque y selecciona una atracción.
+2. Pulsa **Registrar experiencia** y elige la fecha; también puedes registrar una visita histórica.
+3. Confirma para abrir el modo parque (`/visits/[id]`).
+4. Completa los datos opcionales de la jornada: duración, clima, compañía, valoración general y notas.
+5. En cada atracción, ajusta el número de vueltas y pulsa **Check-in**.
+6. Puedes añadir más atracciones a la visita desde su página.
+7. Revisa o edita los datos de la jornada desde el encabezado de la visita.
 
 La visita de parque y cada experiencia en una atracción se almacenan por separado. Si registras la primera visita de un parque planificado, su estado pasa automáticamente a **Visited**.
 
@@ -197,6 +200,7 @@ Queue-Times responses are validated and normalized. The integration accepts the 
 Park detail pages provide the ride inventory and visit history. Visit workflows support:
 
 - Creating a park visit with a historical date.
+- Starting park mode from an attraction with **Log experience** and continuing at `/visits/[id]`.
 - Editing the visit date, notes, duration, weather, company, and overall day rating.
 - Adding more attractions to an existing historical visit without creating a duplicate visit day.
 - Recording ride laps and ride status.
@@ -240,6 +244,7 @@ The dashboard now builds personal analytics from persisted visits, attraction ex
 - Shortest and longest observed queues per attraction.
 - Best-rated or most productive visit days.
 - Visit comparisons using the same persisted day-level and attraction-level data.
+- Wait-time summaries use the latest 7 days, while the ride detail grid shows the latest 10 observations without deleting older history.
 - Authenticated JSON and CSV downloads at `/api/export?format=json` and `/api/export?format=csv`.
 
 Wait history records the provider, observation time, open/closed state, and wait minutes. “Estimated wait” is based on observed queues; RideTracker does not claim time saved until actual queue duration is recorded.
