@@ -2,6 +2,14 @@
 
 All notable changes to RideTracker are documented here.
 
+## [1.1.1] — 2026-11-29
+
+### Security
+
+- Updated Next.js, Drizzle ORM, Zod, and Vitest to patched versions.
+- Removed the unused `drizzle-kit` toolchain and its vulnerable transitive `esbuild` loader.
+- Verified the dependency tree with `npm audit`: no known vulnerabilities.
+
 ## [1.1.0] — 2026-11-29
 
 This release consolidates the production MVP after the `v1.0.0` baseline.

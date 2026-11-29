@@ -13,7 +13,9 @@ const visitDayFields = z.object({
 
 const noFutureVisitDate = <T extends z.ZodTypeAny>(schema: T) => schema.refine((value) => {
   if (!value || typeof value !== "object" || !("visitDate" in value)) return true;
-  return value.visitDate <= new Date().toISOString().slice(0, 10);
+  const visitDate = value.visitDate;
+  if (typeof visitDate !== "string") return true;
+  return visitDate <= new Date().toISOString().slice(0, 10);
 }, { message: "Visit date cannot be in the future", path: ["visitDate"] });
 
 export const visitDaySchema = noFutureVisitDate(visitDayFields);

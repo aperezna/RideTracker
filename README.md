@@ -411,7 +411,7 @@ The script pulls the current branch, builds the Compose services, starts them, a
 - The production container does not run the application process as root.
 - API and server-action paths validate the session independently of page middleware.
 - Keep the Docker host, Node base image, and npm dependencies patched.
-- The production audit currently has one known high-severity direct `drizzle-orm` advisory whose available fix is a SemVer-major update; no breaking upgrade is applied automatically.
+- Dependency updates are verified with `npm audit`; security fixes should be applied before the next production deployment.
 
 ## License
 
