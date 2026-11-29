@@ -2,6 +2,12 @@
 
 All notable changes to RideTracker are documented here.
 
+## [1.1.2] — 2026-11-29
+
+### Fixed
+
+- Regenerated the npm lockfile with Linux optional dependencies so Docker `npm ci` installs reproducibly in production.
+
 ## [1.1.1] — 2026-11-29
 
 ### Security
